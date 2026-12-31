@@ -15,7 +15,7 @@ class Wicket(BaseModel):
 
 class BallEvent(BaseModel):
     index: int
-    over: int
+    over: int = Field(description="Over number, counted from 1")
     ball_in_over: int
     over_label: str
     bowler: str
@@ -28,6 +28,12 @@ class BallEvent(BaseModel):
     outcome: str
     wicket: Wicket | None = None
     commentary: str
+    wides: int = 0
+    noballs: int = 0
+    byes: int = 0
+    legbyes: int = 0
+    non_boundary: bool = False
+    retired: str | None = None
 
 
 class StoryItem(BaseModel):
@@ -36,6 +42,7 @@ class StoryItem(BaseModel):
     detail: str
     over_label: str
     ball_index: int = Field(ge=1)
+
 
 class Match(BaseModel):
     match_id: str
@@ -48,6 +55,7 @@ class Match(BaseModel):
     status: Literal["upcoming", "in_progress", "completed"] = "completed"
     current_innings: Literal[1, 2] = 2
     total_balls_per_innings: int = 120
+    available_innings: list[Literal[1, 2]] = [2]
     is_demo: bool = True
 
 
@@ -65,6 +73,7 @@ class BatterLine(BaseModel):
 class BowlerLine(BaseModel):
     name: str
     overs: str
+    maidens: int = 0
     runs: int
     wickets: int
     economy: float
@@ -81,6 +90,7 @@ class MatchState(BaseModel):
     ball_index: int
     total_deliveries: int
     innings: Literal[1, 2]
+    balls_per_innings: int = 120
     batting_team: str
     bowling_team: str
     score: int
@@ -120,6 +130,7 @@ class ChatRequest(BaseModel):
     match_id: str
     question: str = Field(min_length=1, max_length=2000)
     ball_index: int = Field(ge=0)
+    innings: Literal[1, 2] | None = None
     conversation_id: str | None = None
 
 
@@ -127,6 +138,7 @@ class CatchUpRequest(BaseModel):
     match_id: str
     ball_index: int = Field(ge=0)
     overs: int = Field(default=3, ge=1, le=20)
+    innings: Literal[1, 2] | None = None
 
 
 class ComputedFact(BaseModel):

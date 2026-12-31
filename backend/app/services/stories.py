@@ -1,8 +1,7 @@
-
 from collections import Counter, defaultdict
 
 from app.models import BallEvent, StoryItem
-from app.services.cricket import ReplayData
+from app.services.cricket import ReplayData, is_ball_faced, is_boundary, is_bowler_wicket
 
 
 # Detection thresholds. These can be tuned after testing on real matches.
@@ -12,33 +11,14 @@ MOMENTUM_WINDOW_OVERS = 3
 MOMENTUM_CHANGE_THRESHOLD = 3.0
 
 
-def _delivery_labels(deliveries: list[BallEvent]) -> list[str]:
-    """
-    Generate proper cricket over labels.
-
-    Cricsheet over numbers are zero-based.
-    Only legal deliveries advance the displayed ball count.
-    """
-    legal_balls = defaultdict(int)
-    labels = []
-
-    for event in deliveries:
-        if event.is_legal:
-            legal_balls[event.over] += 1
-
-        ball_number = legal_balls[event.over]
-        labels.append(f"{event.over + 1}.{ball_number}")
-
-    return labels
+def _count(number: int, one: str, many: str | None = None) -> str:
+    return f"{number} {one if number == 1 else many or one + 's'}"
 
 
-def detect_wickets(
-    deliveries: list[BallEvent],
-    labels: list[str],
-) -> list[StoryItem]:
+def detect_wickets(deliveries: list[BallEvent]) -> list[StoryItem]:
     stories = []
 
-    for index, event in enumerate(deliveries):
+    for event in deliveries:
         if not event.wicket:
             continue
 
@@ -46,19 +26,21 @@ def detect_wickets(
 
         detail = (
             f"{event.wicket.batter} was dismissed. "
-            f"Dismissal type: {dismissal}. "
-            f"Bowler: {event.bowler}."
+            f"Dismissal type: {dismissal}."
         )
 
+        if is_bowler_wicket(event):
+            detail += f" Bowler: {event.bowler}."
+
         if event.total_runs:
-            detail += f" {event.total_runs} run(s) came on the delivery."
+            detail += f" {_count(event.total_runs, 'run')} came on the delivery."
 
         stories.append(
             StoryItem(
                 kind="wicket",
                 title=f"{event.wicket.batter} dismissed",
                 detail=detail,
-                over_label=labels[index],
+                over_label=event.over_label,
                 ball_index=event.index,
             )
         )
@@ -82,13 +64,13 @@ def detect_big_overs(deliveries: list[BallEvent]) -> list[StoryItem]:
 
         legal_balls = sum(event.is_legal for event in events)
         boundaries = sum(
-            event.runs_off_bat in (4, 6) for event in events
+            is_boundary(event) for event in events
         )
         wickets = sum(event.wicket is not None for event in events)
 
         detail = (
-            f"{runs} runs scored from {legal_balls} legal deliveries, "
-            f"including {boundaries} boundaries and {wickets} wicket(s)."
+            f"{runs} runs scored from {_count(legal_balls, 'legal ball')}, "
+            f"including {_count(boundaries, 'boundary', 'boundaries')} and {_count(wickets, 'wicket')}."
         )
 
         stories.append(
@@ -96,7 +78,7 @@ def detect_big_overs(deliveries: list[BallEvent]) -> list[StoryItem]:
                 kind="over",
                 title=f"{runs}-run over",
                 detail=detail,
-                over_label=str(over + 1),
+                over_label=str(over),
                 ball_index=events[-1].index,
             )
         )
@@ -196,7 +178,7 @@ def detect_momentum_shifts(
                 kind="momentum",
                 title=title,
                 detail=detail,
-                over_label=str(recent[-1]["over"] + 1),
+                over_label=str(recent[-1]["over"]),
                 ball_index=last_event.index,
             )
         )
@@ -206,14 +188,11 @@ def detect_momentum_shifts(
     return stories
 
 
-def detect_partnerships(
-    deliveries: list[BallEvent],
-    labels: list[str],
-) -> list[StoryItem]:
+def detect_partnerships(deliveries: list[BallEvent]) -> list[StoryItem]:
     """
     Detect completed partnerships and the current ongoing partnership.
 
-    A partnership ends when a wicket falls.
+    A partnership ends when a wicket falls or a batter retires.
     """
     stories = []
     current_stand = []
@@ -223,7 +202,7 @@ def detect_partnerships(
             return None
 
         runs = sum(event.total_runs for event in segment)
-        legal_balls = sum(event.is_legal for event in segment)
+        balls = sum(is_ball_faced(event) for event in segment)
 
         if runs < PARTNERSHIP_MIN_RUNS:
             return None
@@ -246,31 +225,30 @@ def detect_partnerships(
             title = f"{runs}-run partnership"
             detail = (
                 f"{pair_text} added {runs} runs from "
-                f"{legal_balls} legal balls before a wicket fell."
+                f"{_count(balls, 'ball')} before it ended."
             )
         else:
             title = f"Partnership reaches {runs} runs"
             detail = (
                 f"{pair_text} have added {runs} runs from "
-                f"{legal_balls} legal balls. "
-                f"The partnership is still in progress."
+                f"{_count(balls, 'ball')}. "
+                f"The partnership was unbroken."
             )
 
         last_event = segment[-1]
-        last_position = last_event.index - 1
 
         return StoryItem(
             kind="partnership",
             title=title,
             detail=detail,
-            over_label=labels[last_position],
+            over_label=last_event.over_label,
             ball_index=last_event.index,
         )
 
     for event in deliveries:
         current_stand.append(event)
 
-        if event.wicket:
+        if event.wicket or event.retired:
             story = build_story(current_stand, completed=True)
 
             if story:
@@ -296,14 +274,12 @@ def build_match_stories(data: ReplayData) -> list[StoryItem]:
     if not deliveries:
         return []
 
-    labels = _delivery_labels(deliveries)
-
     stories = []
 
-    stories.extend(detect_wickets(deliveries, labels))
+    stories.extend(detect_wickets(deliveries))
     stories.extend(detect_big_overs(deliveries))
     stories.extend(detect_momentum_shifts(deliveries))
-    stories.extend(detect_partnerships(deliveries, labels))
+    stories.extend(detect_partnerships(deliveries))
 
     # Chronological ordering.
     stories.sort(key=lambda story: story.ball_index)
