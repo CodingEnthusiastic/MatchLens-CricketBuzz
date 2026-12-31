@@ -31,6 +31,15 @@ Copy-Item .env.example .env
 uvicorn app.main:app --reload
 ```
 
+Run the tests with `pip install -r requirements-dev.txt` and `python -m pytest`.
+
+## Innings
+
+Cricsheet matches expose both innings. Add `innings=1` or `innings=2` to the match
+routes, or `"innings"` to the chat and catch-up bodies. Without it, the API uses
+the latest innings played. Overs are numbered from 1 in every response. Super
+overs are left out. Files that cannot be read are skipped and named in the log.
+
 OpenAPI is available at `http://localhost:8000/docs`. Configure `GEMINI_API_KEY`
 for grounded natural-language explanations. Without it, the API returns a
 deterministic evidence-based fallback and explicitly warns that Gemini is not
@@ -54,8 +63,8 @@ fixtures remain available when `VITE_DEMO_MODE` is not `false`.
 
 `app/fine_tuning/train.py` contains the PEFT/LoRA training entry point and
 `evaluate.py` reports measured accuracy, macro-F1, and a confusion matrix.
-Training is intentionally offline and the API does not train at startup.
-`app/rag/ingestion.py` prepares idempotent document chunks for Qdrant.
+Install `requirements-training.txt` to use them. Training is intentionally offline and the API does not train at startup.
+`scripts/ingest_knowledge.py` loads the rule documents into Qdrant and is safe to repeat.
 
 Build the Cloud Run image with `docker build -t matchlens-api backend` and pass
 secrets as environment variables. Netlify should use the same

@@ -22,6 +22,7 @@ class CricketRetriever:
         self.collection = settings.qdrant_collection
         self._client = None
         self._encoder = None
+        self._encoder_failed = False
         if settings.qdrant_url and settings.qdrant_api_key:
             self.status = "configured"
         else:
@@ -34,7 +35,7 @@ class CricketRetriever:
                 self._client = QdrantClient(
                     url=self._settings.qdrant_url,
                     api_key=self._settings.qdrant_api_key,
-                    timeout=10,
+                    timeout=self._settings.qdrant_timeout,
                 )
                 self.status = "connected"
             except Exception as exc:
@@ -44,7 +45,7 @@ class CricketRetriever:
         return self._client
 
     def _get_encoder(self):
-        if self._encoder is None:
+        if self._encoder is None and not self._encoder_failed:
             try:
                 import torch
                 torch.set_num_threads(1)
@@ -52,7 +53,7 @@ class CricketRetriever:
                 self._encoder = SentenceTransformer(self._settings.embedding_model)
             except Exception as exc:
                 logger.warning(f"Could not load SentenceTransformer: {exc}")
-                self._encoder = None
+                self._encoder_failed = True  # do not retry a slow load on every question
         return self._encoder
 
     def _ensure_collection(self) -> None:
@@ -69,9 +70,11 @@ class CricketRetriever:
 
     def index(self, documents: list[RetrievedDocument]) -> int:
         client = self._get_client()
+        if client is None:
+            raise RuntimeError(f"Qdrant is not available: {self.status}")
         encoder = self._get_encoder()
-        if client is None or encoder is None:
-            raise RuntimeError("Qdrant or embedding model is not configured")
+        if encoder is None:
+            raise RuntimeError("The embedding model could not be loaded")
         self._ensure_collection()
         from qdrant_client.models import PointStruct
         vectors = encoder.encode([document.content for document in documents]).tolist()
@@ -95,8 +98,10 @@ class CricketRetriever:
 
     def retrieve(self, question: str, limit: int = 3) -> list[RetrievedDocument]:
         client = self._get_client()
+        if client is None:
+            return []  # without a database there is no reason to load the model
         encoder = self._get_encoder()
-        if client is None or encoder is None:
+        if encoder is None:
             return []
         try:
             vector = encoder.encode(question).tolist()

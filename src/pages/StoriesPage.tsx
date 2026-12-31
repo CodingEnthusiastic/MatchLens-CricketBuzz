@@ -2,9 +2,10 @@ import { useState } from 'react';
 import { getMatches, getMatchStories } from '../services/api';
 import { useAsyncData } from '../hooks/useAsyncData';
 import { EmptyState, ErrorState, LoadingState } from '../components/common/StateMessages';
+import { InningsSelector } from '../components/common/InningsSelector';
 import { MatchSelector } from '../components/common/MatchSelector';
 import { SectionCard } from '../components/common/SectionCard';
-import type { Match, StoryItem } from '../types/match';
+import type { InningsNumber, Match, StoryItem } from '../types/match';
 import { cn } from '../lib/utils';
 import { TrendingUp, AlertTriangle, Users, Zap } from 'lucide-react';
 
@@ -38,9 +39,9 @@ function StoryCard({ item, index }: { item: StoryItem; index: number }) {
   );
 }
 
-function StoriesPanel({ match }: { match: Match }) {
+function StoriesPanel({ match, innings }: { match: Match; innings: InningsNumber }) {
   const [attempt, setAttempt] = useState(0);
-  const stories = useAsyncData(() => getMatchStories(match.match_id), [match.match_id, attempt]);
+  const stories = useAsyncData(() => getMatchStories(match.match_id, innings), [match.match_id, innings, attempt]);
 
   if (!stories.data) {
     return stories.error
@@ -118,6 +119,7 @@ function StoriesPanel({ match }: { match: Match }) {
 
 export function StoriesPage() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [chosenInnings, setChosenInnings] = useState<InningsNumber | null>(null);
   const matches = useAsyncData(getMatches, []);
 
   if (!matches.data) {
@@ -131,6 +133,11 @@ export function StoriesPage() {
   }
 
   const match = matches.data.find(m => m.match_id === selectedId) ?? matches.data[0];
+  const innings = chosenInnings ?? match.current_innings;
+  const selectMatch = (id: string) => {
+    setSelectedId(id);
+    setChosenInnings(null);
+  };
 
   return (
     <div className="space-y-6">
@@ -143,9 +150,10 @@ export function StoriesPage() {
         </p>
       </div>
 
-      <MatchSelector matches={matches.data} selectedId={match.match_id} onSelect={setSelectedId} />
+      <MatchSelector matches={matches.data} selectedId={match.match_id} onSelect={selectMatch} />
+      <InningsSelector match={match} selected={innings} onSelect={setChosenInnings} />
 
-      <StoriesPanel key={match.match_id} match={match} />
+      <StoriesPanel key={`${match.match_id}-${innings}`} match={match} innings={innings} />
     </div>
   );
 }

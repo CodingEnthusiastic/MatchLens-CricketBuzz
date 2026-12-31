@@ -4,6 +4,9 @@ from pathlib import Path
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
+BACKEND_DIR = Path(__file__).resolve().parent.parent
+
+
 class Settings(BaseSettings):
     gemini_api_key: str | None = None
     gemini_model: str = "gemini-2.5-flash"
@@ -17,12 +20,12 @@ class Settings(BaseSettings):
     data_dir: str = "app/data/matches"
     port: int = 8000
     log_level: str = "INFO"
-    model_config = SettingsConfigDict(env_file=".env", env_prefix="", extra="ignore")
+    model_config = SettingsConfigDict(env_file=(BACKEND_DIR / ".env", ".env"), env_prefix="", extra="ignore")
 
     @property
     def resolved_data_dir(self) -> Path:
         path = Path(self.data_dir)
-        return path if path.is_absolute() else Path(__file__).parent / "data" / "matches"
+        return path if path.is_absolute() else BACKEND_DIR / path
 
 
 @lru_cache

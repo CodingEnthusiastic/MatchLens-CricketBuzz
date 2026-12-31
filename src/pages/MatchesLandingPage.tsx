@@ -1,11 +1,10 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Calendar, MapPin, ArrowRight, PlayCircle, Trophy, Sparkles } from 'lucide-react';
+import { Calendar, MapPin, ArrowRight, PlayCircle, Sparkles } from 'lucide-react';
 import { useAsyncData } from '../hooks/useAsyncData';
 import { getMatches } from '../services/api';
 import { LoadingState, ErrorState, EmptyState } from '../components/common/StateMessages';
 import { cn } from '../lib/utils';
-import type { Match } from '../types/match';
 
 export function MatchesLandingPage() {
   const [filter, setFilter] = useState<'all' | 'ipl' | 'demo'>('all');

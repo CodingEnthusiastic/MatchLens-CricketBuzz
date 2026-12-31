@@ -56,6 +56,7 @@ Unlike naive chatbots that hallucinate statistics or answer solely from generic 
 * **Grounding & Transparency**: Every AI answer is paired with a clickable **Match Evidence Panel** displaying the exact over range, computed metrics, and cited MCC Law references.
 
 ### C. Cricbuzz-Style Frontend & UX
+* **Both Innings**: Replay and analyse either innings of a Cricsheet match. The second adds the target, required rate and pace line.
 * **URL Persistence**: Shareable and persistent URLs for all fixtures (`/match/1082591`).
 * **Cricbuzz Match Hub (`/matches`)**: Tournament grouping, team badges, venue metadata, and filter tabs (All / IPL 2017 / Demo).
 * **Data-Dense Score Strip**: Compact live equations, on-strike indicators, bowler economy, and match-finished banner with official Cricsheet victory margins (e.g., *"Sunrisers Hyderabad won by 35 runs"*).
@@ -74,7 +75,7 @@ project/
 │   │   ├── data/
 │   │   │   ├── knowledge/           # MCC Laws and T20 analytics text documents
 │   │   │   └── matches/             # Cricsheet JSON matches (IPL 2017 historical)
-│   │   ├── models/                  # Pydantic schemas (MatchState, ChatResponse, etc.)
+│   │   ├── models.py                # Pydantic schemas (MatchState, ChatResponse, etc.)
 │   │   ├── services/
 │   │   │   ├── cricket.py           # Core stateful replay engine & all-out handler
 │   │   │   ├── match_data.py        # Cricsheet parser & outcome formatter
@@ -130,8 +131,9 @@ QDRANT_API_KEY=your_qdrant_api_key
 FRONTEND_ORIGIN=http://localhost:5173
 ```
 
-Verify Qdrant Index:
+Load the cricket rules into Qdrant, then check them:
 ```bash
+python scripts/ingest_knowledge.py
 python scripts/check_qdrant.py
 ```
 
@@ -155,10 +157,12 @@ Open [http://localhost:5173](http://localhost:5173) in your browser.
 ```bash
 # Run backend tests
 cd backend
-python -m pytest tests/test_cricket.py tests/test_partnership.py -v
+pip install -r requirements-dev.txt
+python -m pytest
 
-# Run frontend TypeScript check
+# Run frontend TypeScript check and lint
 npm run typecheck
+npm run lint
 
 # Run production build
 npm run build

@@ -1,0 +1,4 @@
+# Only for the offline intent-classifier experiment in app/fine_tuning.
+-r requirements.txt
+scikit-learn>=1.5,<2
+datasets>=3.0,<4

@@ -5,6 +5,7 @@ import {
   formatOvers,
   getMatchState,
   groupByOver,
+  isDot,
   round1,
   sumRuns,
   type Delivery,
@@ -49,7 +50,7 @@ function scoringRateAnswer(inn: DemoInnings, processed: Delivery[]): Answer {
   const recentOvers = Math.min(groups.length, 3);
   const earlierOvers = Math.min(Math.max(groups.length - 3, 0), 3);
   const recentPerOver = recentOvers ? sumRuns(recent) / recentOvers : 0;
-  const dots = recent.filter((d) => d.is_legal && d.runs_off_bat === 0 && !d.wicket).length;
+  const dots = recent.filter((d) => isDot(d)).length;
   const wickets = countWickets(recent);
   const boundaries = recent.filter((d) => d.outcome === 'four' || d.outcome === 'six').length;
 
@@ -114,7 +115,7 @@ function recentOversAnswer(processed: Delivery[]): Answer {
     facts: [
       { label: 'Runs', value: String(sumRuns(balls)) },
       { label: 'Wickets', value: String(countWickets(balls)) },
-      { label: 'Legal balls', value: formatOvers(countLegal(balls)) },
+      { label: 'Overs', value: formatOvers(countLegal(balls)) },
     ],
     evidence: [
       ...window.map((g) => overEvidence(g.balls, g.over)),
@@ -156,7 +157,7 @@ function partnershipAnswer(inn: DemoInnings, ballIndex: number): Answer {
       {
         kind: 'statistic',
         title: 'Partnership since last wicket',
-        detail: `${partnership.runs} runs from ${partnership.balls} legal balls at the replay position.`,
+        detail: `${partnership.runs} runs from ${partnership.balls} balls at the replay position.`,
         ball_index: state.ball_index,
       },
     ],
@@ -176,7 +177,7 @@ function requiredRateAnswer(inn: DemoInnings, ballIndex: number): Answer {
 
   if (state.required_run_rate === null) {
     return {
-      answer: `The chase is over at this point, so there is no required rate left to track. The result is **${state.score >= (state.target ?? 0) ? 'a win for the chasing side' : 'a win for the defending side'}**.`,
+      answer: `The chase is over at this point, so there is no required rate left to track. The result: **${state.result ?? 'not decided'}**.`,
       intent: 'required_run_rate',
       facts,
       evidence: [],

@@ -1,4 +1,4 @@
-from pathlib import Path
+from app.config import get_settings
 from app.services.cricket import overs_label, run_rate, state_at
 from app.services.match_data import MatchRepository
 
@@ -12,7 +12,7 @@ def test_run_rate_uses_legal_deliveries():
 
 
 def test_match_finishes_at_all_out_without_index_error():
-    repo = MatchRepository(Path("app/data/matches"))
+    repo = MatchRepository(get_settings().resolved_data_dir)
     data = repo.get("1082591")
     # Delivery 123 is the 10th wicket (all out)
     st = state_at(data, 123)

@@ -1,3 +1,4 @@
+import re
 from enum import StrEnum
 from pathlib import Path
 
@@ -13,18 +14,23 @@ class Intent(StrEnum):
     GENERAL_MATCH_QUERY = "GENERAL_MATCH_QUERY"
 
 
+# Checked in order. Counting questions come first, so "how many wides" is about
+# this match and not about the Laws. Whole words only: "last" is not in "blast".
+PATTERNS = [
+    (Intent.MATCH_STATISTICS, r"how (many|much)|what('s| is) the (current )?(score|target|required|run rate)"),
+    (Intent.CRICKET_RULES, r"rules?|laws?|legal|no[- ]?balls?|wides?|free hits?|drs|umpire'?s call|lbw|powerplay (rules?|restrictions?)"),
+    (Intent.PLAYER_COMPARISON, r"compare|comparison|versus|vs|better (batter|batsman|bowler)"),
+    (Intent.MOMENTUM_ANALYSIS, r"why|momentum|dropp?(ed|ing)?|slow(ed|ing)?|surge|pressure|turning point|run rate|partnerships?"),
+    (Intent.MATCH_RECAP, r"what happened|last|recap|summar(y|ise|ize)|catch me up"),
+    (Intent.MATCH_STATISTICS, r"scored?|runs?|wickets?|overs?|required|target|dot balls?|boundar(y|ies)"),
+]
+
+
 def classify(question: str) -> Intent:
-    text = question.lower()
-    if any(word in text for word in ("rule", "no-ball", "noball", "wide", "drs", "powerplay", "lbw")):
-        return Intent.CRICKET_RULES
-    if any(word in text for word in ("compare", "versus", "vs", "partnership")):
-        return Intent.PLAYER_COMPARISON
-    if any(word in text for word in ("why", "momentum", "dropped", "surge", "pressure", "run rate")):
-        return Intent.MOMENTUM_ANALYSIS
-    if any(word in text for word in ("what happened", "last", "recap", "catch me up")):
-        return Intent.MATCH_RECAP
-    if any(word in text for word in ("how many", "score", "runs", "wickets", "overs", "required")):
-        return Intent.MATCH_STATISTICS
+    text = question.lower().replace("\u2019", "'")
+    for intent, pattern in PATTERNS:
+        if re.search(rf"\b(?:{pattern})\b", text):
+            return intent
     return Intent.GENERAL_MATCH_QUERY
 
 

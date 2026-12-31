@@ -1,4 +1,3 @@
-import os
 import sys
 from pathlib import Path
 
@@ -66,7 +65,7 @@ def main():
         print()
 
     print("=" * 65)
-    print("All points are verified and indexed in Qdrant Cloud.")
+    print("Listed the stored documents in Qdrant.")
 
 if __name__ == "__main__":
     main()

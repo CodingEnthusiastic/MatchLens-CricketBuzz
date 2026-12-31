@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import type { Match } from '../../types/match';
+import type { InningsNumber, Match } from '../../types/match';
 import { getBallTimeline, getMatchInsights, getMatchState } from '../../services/api';
 import { useAsyncData } from '../../hooks/useAsyncData';
 import { useAskMatchLens } from '../../hooks/useCompanion';
@@ -18,21 +18,23 @@ import { ScoreStrip } from './ScoreStrip';
 
 export function MatchWorkspace({
   match,
+  innings,
   totalDeliveries,
   initialIndex,
 }: {
   match: Match;
+  innings: InningsNumber;
   totalDeliveries: number;
   initialIndex: number;
 }) {
   const matchId = match.match_id;
-  const replay = useReplay(matchId, totalDeliveries, initialIndex);
+  const replay = useReplay(matchId, innings, totalDeliveries, initialIndex);
   const { index } = replay;
 
-  const state = useAsyncData(() => getMatchState(matchId, index), [matchId, index]);
-  const timeline = useAsyncData(() => getBallTimeline(matchId, index), [matchId, index]);
-  const insights = useAsyncData(() => getMatchInsights(matchId, index), [matchId, index]);
-  const chat = useAskMatchLens(matchId, index);
+  const state = useAsyncData(() => getMatchState(matchId, index, innings), [matchId, index, innings]);
+  const timeline = useAsyncData(() => getBallTimeline(matchId, index, innings), [matchId, index, innings]);
+  const insights = useAsyncData(() => getMatchInsights(matchId, index, innings), [matchId, index, innings]);
+  const chat = useAskMatchLens(matchId, innings, index);
 
   const [selectedBallIndex, setSelectedBallIndex] = useState<number | null>(null);
 
@@ -63,7 +65,7 @@ export function MatchWorkspace({
 
   return (
     <div className="space-y-6">
-      <MatchHeader match={match} />
+      <MatchHeader match={match} innings={innings} />
       <ScoreStrip state={currentState} />
       <ReplayControls
         state={currentState}

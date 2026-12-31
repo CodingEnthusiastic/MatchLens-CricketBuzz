@@ -1,10 +1,10 @@
 import {
   Area,
-  AreaChart,
   Bar,
   BarChart,
   CartesianGrid,
   Cell,
+  ComposedChart,
   Line,
   ResponsiveContainer,
   Tooltip,
@@ -36,7 +36,7 @@ export function ScoringProgressChart({ overs }: { overs: MatchTimelineEntry[] })
 
   return (
     <ResponsiveContainer width="100%" height={230}>
-      <AreaChart data={data} margin={{ top: 12, right: 12, bottom: 0, left: -12 }}>
+      <ComposedChart data={data} margin={{ top: 12, right: 12, bottom: 0, left: -12 }}>
         <defs>
           <linearGradient id="scoreFill" x1="0" y1="0" x2="0" y2="1">
             <stop offset="0%" stopColor={LIME} stopOpacity={0.22} />
@@ -53,7 +53,7 @@ export function ScoringProgressChart({ overs }: { overs: MatchTimelineEntry[] })
         />
         <Area type="monotone" dataKey="runs" stroke={LIME} strokeWidth={2} fill="url(#scoreFill)" dot={false} activeDot={{ r: 4 }} />
         <Line type="monotone" dataKey="pace" stroke={SKY} strokeWidth={1.5} strokeDasharray="4 4" dot={false} />
-      </AreaChart>
+      </ComposedChart>
     </ResponsiveContainer>
   );
 }
