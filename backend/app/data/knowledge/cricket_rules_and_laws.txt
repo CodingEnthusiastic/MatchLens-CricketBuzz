@@ -25,7 +25,7 @@ Source: ICC Men's T20 International Playing Conditions Clause 21.19
 
 Law 21 definitions:
 1. Front foot No Ball: The bowler's front foot must land with some part of the foot, whether grounded or raised, behind the popping crease.
-2. Waist-high full toss (Beamer): Any delivery, other than a slow-paced delivery, that passes or would have passed on the full above waist height of the striker standing upright at the popping crease is unfair and called a No Ball immediately.
+2. Waist-high full toss (Beamer): Any delivery, whatever its pace, that passes or would have passed on the full above waist height of the striker standing upright at the popping crease is unfair and called a No Ball immediately.
 3. Field restriction breach: More than 5 fielders on the leg side, or failure to meet 30-yard circle field restrictions at the instant of delivery.
 
 The Free Hit in T20 Cricket:
