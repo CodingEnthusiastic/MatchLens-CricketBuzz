@@ -1,17 +1,29 @@
-import { useState, useEffect } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
-import { ArrowLeft, LayoutGrid } from 'lucide-react';
+import { ArrowLeft } from 'lucide-react';
 import { getMatchState, getMatches } from '../services/api';
 import { useAsyncData } from '../hooks/useAsyncData';
 import { EmptyState, ErrorState, LoadingState } from '../components/common/StateMessages';
+import { InningsSelector } from '../components/common/InningsSelector';
 import { MatchSelector } from '../components/common/MatchSelector';
 import { MatchWorkspace } from '../components/match-centre/MatchWorkspace';
-import type { Match } from '../types/match';
+import type { InningsNumber, Match } from '../types/match';
 
 const START_FRACTION = 0.6;
 
 function SelectedMatch({ match }: { match: Match }) {
-  const meta = useAsyncData(() => getMatchState(match.match_id, 0), [match.match_id]);
+  const [innings, setInnings] = useState<InningsNumber>(match.current_innings);
+
+  return (
+    <div className="space-y-5">
+      <InningsSelector match={match} selected={innings} onSelect={setInnings} />
+      <SelectedInnings key={innings} match={match} innings={innings} />
+    </div>
+  );
+}
+
+function SelectedInnings({ match, innings }: { match: Match; innings: InningsNumber }) {
+  const meta = useAsyncData(() => getMatchState(match.match_id, 0, innings), [match.match_id, innings]);
 
   if (!meta.data) {
     return meta.error ? <ErrorState message={meta.error} /> : <LoadingState label="Loading the replay" />;
@@ -21,6 +33,7 @@ function SelectedMatch({ match }: { match: Match }) {
   return (
     <MatchWorkspace
       match={match}
+      innings={innings}
       totalDeliveries={total}
       initialIndex={Math.floor(total * START_FRACTION)}
     />
@@ -34,7 +47,7 @@ export function MatchCentrePage() {
   const matches = useAsyncData(getMatches, [attempt]);
 
   // If a matchId is in URL, use it; otherwise fallback
-  const allMatches = matches.data ?? [];
+  const allMatches = useMemo(() => matches.data ?? [], [matches.data]);
   const currentMatch =
     (matchId ? allMatches.find((m) => m.match_id === matchId) : null) ?? allMatches[0];
 

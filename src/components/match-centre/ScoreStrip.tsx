@@ -1,6 +1,9 @@
 import type { MatchState } from '../../types/match';
 import { cn } from '../../lib/utils';
-import { Target, TrendingUp, Users, ShieldAlert, Trophy } from 'lucide-react';
+import { ballLabel } from './BallTimeline';
+import { Target, TrendingUp, Users } from 'lucide-react';
+
+const formatOvers = (balls: number) => (balls % 6 === 0 ? String(balls / 6) : `${Math.floor(balls / 6)}.${balls % 6}`);
 
 export function ScoreStrip({ state }: { state: MatchState }) {
   const [onStrike, offStrike] = state.batting_pair;
@@ -25,7 +28,7 @@ export function ScoreStrip({ state }: { state: MatchState }) {
               <span className="text-xl sm:text-2xl text-muted-foreground">/{state.wickets}</span>
             </div>
             <span className="text-sm font-medium tabular text-muted-foreground">
-              ({state.overs} / 20 ov)
+              ({state.overs} / {formatOvers(state.balls_per_innings)} ov)
             </span>
             {state.result ? (
               <span className="ml-2 inline-flex items-center rounded-full bg-lime/15 px-2.5 py-0.5 text-xs font-semibold text-lime">
@@ -181,7 +184,7 @@ export function ScoreStrip({ state }: { state: MatchState }) {
                   <span className="truncate">{bowler.name}</span>
                 </td>
                 <td className="py-2.5 text-right tabular text-muted-foreground">{bowler.overs}</td>
-                <td className="py-2.5 text-right tabular text-muted-foreground">0</td>
+                <td className="py-2.5 text-right tabular text-muted-foreground">{bowler.maidens}</td>
                 <td className="py-2.5 text-right tabular text-muted-foreground">{bowler.runs}</td>
                 <td className="py-2.5 text-right font-bold tabular text-wicket">{bowler.wickets}</td>
                 <td className="py-2.5 text-right font-semibold tabular text-foreground">
@@ -212,7 +215,7 @@ export function ScoreStrip({ state }: { state: MatchState }) {
                       : 'border border-border bg-surface-2 text-foreground'
                   )}
                 >
-                  {ev.outcome === 'wicket' ? 'W' : ev.outcome === 'run' ? ev.runs_off_bat : ev.total_runs}
+                  {ballLabel(ev)}
                 </span>
               ))}
             </div>

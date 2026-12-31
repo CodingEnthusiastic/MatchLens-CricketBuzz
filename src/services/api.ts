@@ -3,6 +3,7 @@ import type {
   CatchUpResponse,
   ChatRequest,
   ChatResponse,
+  InningsNumber,
   Match,
   MatchState,
   MatchTimelineEntry,
@@ -58,37 +59,41 @@ export async function getMatches(): Promise<Match[]> {
   return request<Match[]>('/api/matches');
 }
 
-export async function getMatchState(matchId: string, ballIndex: number): Promise<MatchState> {
+export async function getMatchState(matchId: string, ballIndex: number, innings: InningsNumber): Promise<MatchState> {
   if (DEMO_MODE) return computeMatchState(demoInnings(matchId), ballIndex);
-  return request<MatchState>(`/api/matches/${encodeURIComponent(matchId)}/state?ball_index=${ballIndex}`);
+  return request<MatchState>(`/api/matches/${encodeURIComponent(matchId)}/state?ball_index=${ballIndex}&innings=${innings}`);
 }
 
-export async function getBallTimeline(matchId: string, ballIndex: number): Promise<MatchTimelineEntry[]> {
+export async function getBallTimeline(matchId: string, ballIndex: number, innings: InningsNumber): Promise<MatchTimelineEntry[]> {
   if (DEMO_MODE) return buildTimeline(demoInnings(matchId), ballIndex);
-  return request<MatchTimelineEntry[]>(`/api/matches/${encodeURIComponent(matchId)}/timeline?ball_index=${ballIndex}`);
+  return request<MatchTimelineEntry[]>(`/api/matches/${encodeURIComponent(matchId)}/timeline?ball_index=${ballIndex}&innings=${innings}`);
 }
 
-export async function getMatchInsights(matchId: string, ballIndex: number): Promise<string[]> {
+export async function getMatchInsights(matchId: string, ballIndex: number, innings: InningsNumber): Promise<string[]> {
   if (DEMO_MODE) return buildInsights(demoInnings(matchId), ballIndex);
-  return request<string[]>(`/api/matches/${encodeURIComponent(matchId)}/insights?ball_index=${ballIndex}`);
+  return request<string[]>(`/api/matches/${encodeURIComponent(matchId)}/insights?ball_index=${ballIndex}&innings=${innings}`);
 }
 
-export async function getMatchStories(matchId: string): Promise<StoryItem[]> {
+export async function getMatchStories(matchId: string, innings: InningsNumber): Promise<StoryItem[]> {
   if (DEMO_MODE) return buildStories(demoInnings(matchId));
-  return request<StoryItem[]>(`/api/matches/${encodeURIComponent(matchId)}/stories`);
+  return request<StoryItem[]>(`/api/matches/${encodeURIComponent(matchId)}/stories?innings=${innings}`);
 }
 
-export async function advanceReplay(matchId: string, fromIndex: number, steps: number): Promise<ReplayAdvanceResponse> {
+export async function advanceReplay(
+  matchId: string,
+  innings: InningsNumber,
+  fromIndex: number,
+  steps: number
+): Promise<ReplayAdvanceResponse> {
   if (DEMO_MODE) {
-    const innings = demoInnings(matchId);
-    const total = innings.deliveries.length;
+    const total = demoInnings(matchId).deliveries.length;
     return {
       match_id: matchId,
       ball_index: clampBallIndex(fromIndex + steps, total),
       total_deliveries: total,
     };
   }
-  return request<ReplayAdvanceResponse>(`/api/matches/${encodeURIComponent(matchId)}/replay/advance`, {
+  return request<ReplayAdvanceResponse>(`/api/matches/${encodeURIComponent(matchId)}/replay/advance?innings=${innings}`, {
     method: 'POST',
     body: JSON.stringify({ from_index: fromIndex, steps }),
   });

@@ -103,7 +103,7 @@ function RecapArticle({ recap, isStale }: { recap: CatchUpResponse; isStale: boo
 
 export function CatchUpPanel({ matchId, state }: { matchId: string; state: MatchState }) {
   const [windowOvers, setWindowOvers] = useState<(typeof RECAP_WINDOWS)[number]>(3);
-  const { status, recap, error, generate, reset } = useCatchUp(matchId, state.ball_index, windowOvers);
+  const { status, recap, error, generate, reset } = useCatchUp(matchId, state.innings, state.ball_index, windowOvers);
 
   const changeWindow = (overs: (typeof RECAP_WINDOWS)[number]) => {
     setWindowOvers(overs);

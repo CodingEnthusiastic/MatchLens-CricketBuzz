@@ -1,5 +1,5 @@
 import { cn } from '../../lib/utils';
-import type { Match } from '../../types/match';
+import type { InningsNumber, Match } from '../../types/match';
 import { MapPin, Calendar, Activity } from 'lucide-react';
 
 const dateFormatter = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
@@ -15,16 +15,16 @@ function TeamMark({ name, code, align = 'left' }: { name: string; code: string; 
   );
 }
 
-export function MatchHeader({ match }: { match: Match }) {
+export function MatchHeader({ match, innings }: { match: Match; innings: InningsNumber }) {
   const [battingFirst, chasing] = match.teams;
-  const inningsLabel = match.current_innings === 2 ? '2nd Innings (Chase)' : '1st Innings';
+  const inningsLabel = innings === 2 ? '2nd Innings (Chase)' : '1st Innings';
 
   return (
     <section aria-label="Match details" className="rounded-xl border border-border bg-surface p-3.5 sm:p-5">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/60 pb-3">
         <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
           <span className="text-sky">{match.tournament}</span>
-          <span className="text-border">Â·</span>
+          <span className="text-border">·</span>
           <span>{match.match_number}</span>
           <span className="rounded bg-surface-2 px-2 py-0.5 text-[11px] font-bold text-foreground">{match.format}</span>
         </div>
@@ -52,7 +52,7 @@ export function MatchHeader({ match }: { match: Match }) {
 </span>
         </div>
         <div className="ml-auto text-[11px] text-muted-foreground">
-          Format: 20 overs per side
+          Format: {match.total_balls_per_innings / 6} overs per side
         </div>
       </div>
     </section>

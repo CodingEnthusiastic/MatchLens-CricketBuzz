@@ -8,7 +8,7 @@ function sumOvers(entries: MatchTimelineEntry[]) {
   return {
     runs: entries.reduce((total, e) => total + e.runs, 0),
     wickets: entries.reduce((total, e) => total + e.wickets, 0),
-    dots: entries.reduce((total, e) => total + e.balls.filter((b) => b.is_legal && b.runs_off_bat === 0 && !b.wicket).length, 0),
+    dots: entries.reduce((total, e) => total + e.balls.filter((b) => b.is_legal && b.total_runs === 0).length, 0),
     overs: entries.length,
   };
 }
@@ -93,9 +93,11 @@ export function MatchPulse({
                   <span className="inline-flex items-center gap-1.5">
                     <span className="h-0.5 w-4 bg-lime" aria-hidden="true" /> Team runs
                   </span>
-                  <span className="inline-flex items-center gap-1.5">
-                    <span className="h-0.5 w-4 border-t border-dashed border-sky" aria-hidden="true" /> Pace to target
-                  </span>
+                  {state.target !== null && (
+                    <span className="inline-flex items-center gap-1.5">
+                      <span className="h-0.5 w-4 border-t border-dashed border-sky" aria-hidden="true" /> Pace to target
+                    </span>
+                  )}
                 </div>
               </div>
               <ScoringProgressChart overs={overs} />

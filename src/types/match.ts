@@ -18,6 +18,7 @@ export interface Match {
   status: MatchStatus;
   current_innings: InningsNumber;
   total_balls_per_innings: number;
+  available_innings: InningsNumber[];
   is_demo: boolean;
 }
 
@@ -29,6 +30,7 @@ export type DeliveryOutcome =
   | 'wicket'
   | 'wide'
   | 'no_ball'
+  | 'bye'
   | 'leg_bye';
 
 export interface BallEvent {
@@ -62,6 +64,7 @@ export interface BatterLine {
 export interface BowlerLine {
   name: string;
   overs: string;
+  maidens: number;
   runs: number;
   wickets: number;
   economy: number;
@@ -78,6 +81,7 @@ export interface MatchState {
   ball_index: number;
   total_deliveries: number;
   innings: InningsNumber;
+  balls_per_innings: number;
   batting_team: string;
   bowling_team: string;
   score: number;
@@ -112,6 +116,7 @@ export interface ChatRequest {
   match_id: string;
   question: string;
   ball_index: number;
+  innings: InningsNumber;
   conversation_id: string | null;
 }
 
@@ -151,6 +156,7 @@ export interface ChatResponse {
 export interface CatchUpRequest {
   match_id: string;
   ball_index: number;
+  innings: InningsNumber;
   overs: number;
 }
 

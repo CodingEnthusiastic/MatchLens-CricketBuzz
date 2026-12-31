@@ -10,15 +10,21 @@ const BALL_STYLES: Record<DeliveryOutcome, { label: string; className: string }>
   wicket: { label: 'W', className: 'border-wicket bg-wicket text-background' },
   wide: { label: 'Wd', className: 'border-amber/60 bg-amber/10 text-amber' },
   no_ball: { label: 'Nb', className: 'border-amber/60 bg-amber/10 text-amber' },
+  bye: { label: 'B', className: 'border-amber/60 bg-amber/10 text-amber' },
   leg_bye: { label: 'Lb', className: 'border-amber/60 bg-amber/10 text-amber' },
 };
 
 export function ballLabel(ball: BallEvent): string {
   if (ball.outcome === 'run') return String(ball.runs_off_bat);
-  if (ball.outcome === 'wide' || ball.outcome === 'no_ball' || ball.outcome === 'leg_bye') {
-    return ball.extras > 1 ? `${BALL_STYLES[ball.outcome].label}+${ball.extras - 1}` : BALL_STYLES[ball.outcome].label;
+  const { label } = BALL_STYLES[ball.outcome];
+  if (ball.outcome === 'wide' || ball.outcome === 'no_ball') {
+    // The first run is the penalty; anything more was run or hit.
+    return ball.total_runs > 1 ? `${label}+${ball.total_runs - 1}` : label;
   }
-  return BALL_STYLES[ball.outcome].label;
+  if (ball.outcome === 'bye' || ball.outcome === 'leg_bye') {
+    return ball.total_runs > 1 ? `${ball.total_runs}${label}` : label;
+  }
+  return label;
 }
 
 function BallChip({ ball, selected, onSelect }: { ball: BallEvent; selected: boolean; onSelect: () => void }) {

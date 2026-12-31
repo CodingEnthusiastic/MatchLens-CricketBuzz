@@ -9,6 +9,7 @@ const OUTCOME_LABEL: Record<DeliveryOutcome, string> = {
   wicket: 'Wicket',
   wide: 'Wide',
   no_ball: 'No ball',
+  bye: 'Bye',
   leg_bye: 'Leg bye',
 };
 
@@ -20,6 +21,7 @@ const OUTCOME_TONE: Record<DeliveryOutcome, string> = {
   wicket: 'text-wicket',
   wide: 'text-amber',
   no_ball: 'text-amber',
+  bye: 'text-amber',
   leg_bye: 'text-amber',
 };
 

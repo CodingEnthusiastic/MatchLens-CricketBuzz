@@ -1,6 +1,6 @@
 import { useCallback, useRef, useState } from 'react';
 import { askMatchLens, generateCatchUp } from '../services/api';
-import type { CatchUpResponse, ChatResponse } from '../types/match';
+import type { CatchUpResponse, ChatResponse, InningsNumber } from '../types/match';
 import { errorMessage } from './useAsyncData';
 
 export interface ChatMessage {
@@ -12,7 +12,7 @@ export interface ChatMessage {
   question?: string;
 }
 
-export function useAskMatchLens(matchId: string, ballIndex: number) {
+export function useAskMatchLens(matchId: string, innings: InningsNumber, ballIndex: number) {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [pending, setPending] = useState(false);
   const nextId = useRef(1);
@@ -32,6 +32,7 @@ export function useAskMatchLens(matchId: string, ballIndex: number) {
           match_id: matchId,
           question: trimmed,
           ball_index: ballIndex,
+          innings,
           conversation_id: null,
         });
         setMessages((prev) => [...prev, { id: assistantId, role: 'assistant', response, question: trimmed }]);
@@ -44,7 +45,7 @@ export function useAskMatchLens(matchId: string, ballIndex: number) {
         setPending(false);
       }
     },
-    [matchId, ballIndex, pending]
+    [matchId, innings, ballIndex, pending]
   );
 
   return { messages, pending, send };
@@ -52,25 +53,32 @@ export function useAskMatchLens(matchId: string, ballIndex: number) {
 
 export type RecapStatus = 'idle' | 'loading' | 'ready' | 'error';
 
-export function useCatchUp(matchId: string, ballIndex: number, overs: number) {
+export function useCatchUp(matchId: string, innings: InningsNumber, ballIndex: number, overs: number) {
   const [status, setStatus] = useState<RecapStatus>('idle');
   const [recap, setRecap] = useState<CatchUpResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  // Only the newest request may update the panel, so a slow reply cannot replace a later choice.
+  const requestId = useRef(0);
+
   const generate = useCallback(async () => {
+    const id = ++requestId.current;
     setStatus('loading');
     setError(null);
     try {
-      const response = await generateCatchUp({ match_id: matchId, ball_index: ballIndex, overs });
+      const response = await generateCatchUp({ match_id: matchId, ball_index: ballIndex, innings, overs });
+      if (id !== requestId.current) return;
       setRecap(response);
       setStatus('ready');
     } catch (err) {
+      if (id !== requestId.current) return;
       setError(errorMessage(err));
       setStatus('error');
     }
-  }, [matchId, ballIndex, overs]);
+  }, [matchId, innings, ballIndex, overs]);
 
   const reset = useCallback(() => {
+    requestId.current += 1;
     setRecap(null);
     setStatus('idle');
     setError(null);

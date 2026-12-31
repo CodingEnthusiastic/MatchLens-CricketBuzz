@@ -7,9 +7,13 @@ import { Button } from '../ui/button';
 import { Input } from '../ui/input';
 import { ChatAnswer } from './ChatAnswer';
 
-const SUGGESTED_QUESTIONS = [
-  'What is the probability chance that RCB may win this match and why?',
-  'Explain the current required run rate and chase equation.',
+const suggestedQuestions = (state: MatchState) => [
+  ...(state.target !== null
+    ? [
+        `What are ${state.batting_team}'s chances of winning from here, and why?`,
+        'Explain the current required run rate and chase equation.',
+      ]
+    : [`How is ${state.batting_team}'s innings going so far?`]),
   'What happens if a no ball is bowled and what can the batter do on a free hit?',
   'Why has the scoring rate dropped in recent overs?',
   'Who is controlling this partnership and at what strike rate?',
@@ -62,7 +66,7 @@ export function AskMatchLens({
 
       <div className="border-b border-border px-5 py-3 sm:px-6">
         <div className="flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-          {SUGGESTED_QUESTIONS.map((question) => (
+          {suggestedQuestions(state).map((question) => (
             <button
               key={question}
               type="button"
