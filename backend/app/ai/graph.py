@@ -1,6 +1,7 @@
 from typing import TypedDict
+
 from app.models import Citation, ComputedFact, EvidenceItem
-from app.services.cricket import ReplayData, state_at
+from app.services.cricket import ReplayData, batting_card, bowling_card, state_at, timeline_at
 from app.services.intent import IntentClassifier
 from app.services.gemini import GeminiService
 from app.services.rag import CricketRetriever
@@ -22,6 +23,40 @@ class MatchLensState(TypedDict, total=False):
     warnings: list[str]
 
 
+def match_brief(data: ReplayData, ball_index: int) -> str:
+    """Everything the model may quote: score, cards, wickets and overs up to this ball."""
+    current = state_at(data, ball_index)
+    events = data.deliveries[:current.ball_index]
+    lines = [summarise(current.model_dump())]
+    if data.first_innings_score:
+        lines.append(f"First innings: {data.first_innings_score}")
+    lines.append(f"At the crease: {' and '.join(current.partnership.batters)}, {current.partnership.runs} off {current.partnership.balls} balls together")
+    lines.append("Batting:")
+    lines += [f"- {b.name} {b.runs} off {b.balls}, {b.fours} fours, {b.sixes} sixes{', out' if b.is_out else ''}" for b in batting_card(events)]
+    lines.append("Bowling (overs-maidens-runs-wickets):")
+    lines += [f"- {b.name} {b.overs}-{b.maidens}-{b.runs}-{b.wickets}" for b in bowling_card(events)]
+    lines.append("Wickets:")
+    lines += [f"- {e.over_label}: {e.commentary}" for e in events if e.wicket] or ["- none"]
+    lines.append("Overs (runs, total after):")
+    lines += [f"- {o.over}: {o.runs}, {o.cumulative_runs}/{o.cumulative_wickets}" for o in timeline_at(data, ball_index)]
+    return "\n".join(lines)
+
+
+def summarise(context: dict) -> str:
+    """The match situation in a sentence or two, in either innings."""
+    text = (
+        f"{context['batting_team']} are {context['score']}/{context['wickets']} after {context['overs']} overs "
+        f"against {context['bowling_team']} (run rate {context['current_run_rate']:.2f})."
+    )
+    if context.get("result"):
+        return f"{text} {context['result']}."
+    if context.get("target") is None:
+        return f"{text} They are batting first."
+    rate = context.get("required_run_rate")
+    required = f" (required rate {rate:.2f})" if rate is not None else ""
+    return f"{text} Chasing {context['target']}, they need {context['remaining_runs']} from {context['remaining_balls']} balls{required}."
+
+
 def build_workflow(data: ReplayData, gemini: GeminiService, retriever: CricketRetriever, classifier: IntentClassifier):
     from langgraph.graph import END, START, StateGraph
 
@@ -35,11 +70,11 @@ def build_workflow(data: ReplayData, gemini: GeminiService, retriever: CricketRe
             ComputedFact(label="Overs", value=current.overs),
             ComputedFact(label="Current run rate", value=f"{current.current_run_rate:.2f}"),
         ]
-        if current.target:
+        if current.target is not None:
             computed.append(ComputedFact(label="Target", value=str(current.target)))
         if current.required_run_rate is not None:
             computed.append(ComputedFact(label="Required run rate", value=f"{current.required_run_rate:.2f}"))
-        if current.remaining_runs is not None and current.remaining_balls is not None:
+        if current.remaining_runs is not None and current.result is None:
             computed.append(ComputedFact(label="Equation", value=f"{current.remaining_runs} runs from {current.remaining_balls} balls"))
         if current.partnership:
             computed.append(ComputedFact(label="Partnership", value=f"{current.partnership.runs} off {current.partnership.balls}b"))
@@ -102,10 +137,9 @@ def build_workflow(data: ReplayData, gemini: GeminiService, retriever: CricketRe
         documents = state.get("retrieved_documents", [])
         context = state["match_context"]
         question = state["question"]
-        intent = state["intent"]
 
         citations = [
-            Citation(title=doc.title, source=doc.source_url or "Qdrant knowledge base", excerpt=doc.content, url=doc.source_url)
+            Citation(title=doc.title, source=doc.source_url or "Qdrant knowledge base", excerpt=doc.content, url=doc.source_url if (doc.source_url or "").startswith("http") else None)
             for doc in documents
         ]
 
@@ -116,50 +150,38 @@ def build_workflow(data: ReplayData, gemini: GeminiService, retriever: CricketRe
                 EvidenceItem(
                     kind="rule",
                     title=doc.title,
-                    detail=doc.content[:160] + "...",
+                    detail=doc.content[:160] + ("..." if len(doc.content) > 160 else ""),
                     ball_index=state["ball_index"],
                 )
             )
 
-        # Build prompt for Gemini
-        batting = context.get('batting_team', 'Batting side')
-        bowling = context.get('bowling_team', 'Bowling side')
-        doc_texts = "\n\n".join([f"Source: {d.title} ({d.source_url})\n{d.content}" for d in documents])
+        doc_texts = "\n\n".join(f"Source: {doc.title} ({doc.source_url})\n{doc.content}" for doc in documents)
+        prompt = f"""You are MatchLens, an expert cricket analytics companion.
+Answer the user's question with precise cricketing insight.
 
-        prompt = f"""You are MatchLens, an expert cricket analytics companion (similar to ESPNcricinfo and Cricbuzz).
-Analyze and answer the user's question with precise cricketing insight.
-
-MATCH SITUATION:
-- Match: {context.get('match_id')} ({bowling} vs {batting})
-- Score: {batting} {context['score']}/{context['wickets']} in {context['overs']} overs
-- Current Run Rate: {context['current_run_rate']:.2f}
-- Target: {context.get('target', 'N/A')}
-- Required Run Rate: {context.get('required_run_rate', 'N/A')}
-- Equation: {context.get('remaining_runs', 'N/A')} runs needed off {context.get('remaining_balls', 'N/A')} balls
-- Partnership: {context.get('partnership', {}).get('runs', 0)} runs off {context.get('partnership', {}).get('balls', 0)} balls between {context.get('partnership', {}).get('batters', ['Batter 1', 'Batter 2'])}
-- Current Bowler: {context.get('current_bowler', {}).get('name', 'Bowler')} ({context.get('current_bowler', {}).get('wickets', 0)}-{context.get('current_bowler', {}).get('runs', 0)} in {context.get('current_bowler', {}).get('overs', '0')} ov)
+MATCH SO FAR (calculated from the ball-by-ball data, up to the replay position):
+{match_brief(data, state["ball_index"])}
 
 RELEVANT CRICKET KNOWLEDGE & RULES RETRIEVED FROM KNOWLEDGE BASE:
-{doc_texts if doc_texts else "No specific external rule clause matched."}
+{doc_texts or "No specific external rule clause matched."}
 
 QUESTION:
 {question}
 
 INSTRUCTIONS:
-1. Provide a direct, authoritative, and engaging analytical response.
-2. Ground all numbers strictly in the verified match situation above.
-3. If the question relates to rules, decisions, DRS, LBW, free hits, or tactics, explain the rule mechanism and directly cite the retrieved knowledge source.
-4. If asked about win probability, analyze the mathematical factors (wickets in hand vs required run rate escalation vs death-overs leverage) rather than declining flatly.
-5. Use markdown formatting with bullet points for readability. Keep it concise (2 to 4 paragraphs or bullet points).
+1. Answer directly, and explain the reasoning.
+2. Take every number from the match data above. If it does not hold the answer, say so. Never estimate or invent a figure.
+3. Do not mention anything after the replay position, even if you recognise the match.
+4. If the question is about rules, decisions, DRS, LBW, free hits or tactics, explain the rule and cite the retrieved knowledge source.
+5. If asked about win probability, discuss wickets in hand, required rate and overs left. Do not state a percentage.
+6. Use markdown bullet points where they help. Keep it to 2 to 4 short paragraphs or bullets.
 """
 
         generated = gemini.explain(prompt)
         warnings = []
         if not generated:
             warnings.append(f"Gemini unavailable ({gemini.error_kind or gemini.status}); deterministic match analysis returned.")
-            target_info = f" Chasing {context.get('target')}, needing {context.get('remaining_runs')} runs from {context.get('remaining_balls')} balls (RRR {context.get('required_run_rate'):.2f})." if context.get('target') else ""
-            fallback = f"At over {context['overs']}, {batting} are {context['score']}/{context['wickets']} (CRR {context['current_run_rate']:.2f}).{target_info}"
-            generated = fallback
+            generated = summarise(context)
 
         return {
             "final_answer": generated,
