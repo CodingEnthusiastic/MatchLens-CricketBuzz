@@ -12,6 +12,8 @@ import {
   formatOvers,
   getMatchState,
   groupByOver,
+  isBallFaced,
+  isDot,
   round1,
   runRate,
   sumRuns,
@@ -20,7 +22,7 @@ import {
   type OverGroup,
 } from './matchEngine';
 
-const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? '' : 's'}`;
+const plural = (count: number, one: string, many = `${one}s`) => `${count} ${count === 1 ? one : many}`;
 
 const BOUNDARY_OUTCOMES = new Set(['four', 'six']);
 
@@ -147,7 +149,7 @@ export function buildStories(inn: DemoInnings): StoryItem[] {
     stories.push({
       kind: 'partnership',
       title: `${segment.batters[0]} and ${segment.batters[1]} add ${runs}`,
-      detail: `${plural(countLegal(segment.deliveries), 'ball')} at a run rate of ${runRate(runs, countLegal(segment.deliveries))}.`,
+      detail: `${plural(segment.deliveries.filter(isBallFaced).length, 'ball')} at a run rate of ${runRate(runs, countLegal(segment.deliveries))}.`,
       over_label: segment.end.over_label,
       ball_index: segment.end.index + 1,
     });
@@ -201,7 +203,7 @@ export function buildCatchUp(inn: DemoInnings, ballIndex: number, overCount: num
   const wickets = countWickets(balls);
   const legal = countLegal(balls);
   const boundaries = balls.filter((d) => BOUNDARY_OUTCOMES.has(d.outcome)).length;
-  const dots = balls.filter((d) => d.is_legal && d.runs_off_bat === 0 && !d.wicket).length;
+  const dots = balls.filter((d) => isDot(d)).length;
   const windowStart = getMatchState(inn, balls[0].index);
   const rate = runRate(runs, legal);
 
@@ -262,7 +264,7 @@ export function buildCatchUp(inn: DemoInnings, ballIndex: number, overCount: num
     : '';
   const summary =
     `${batting} scored ${runs} runs from ${plural(legal, 'legal ball')} between overs ${fromOver} and ${toOver}, ` +
-    `at a rate of ${rate}. They lost ${plural(wickets, 'wicket')} and hit ${plural(boundaries, 'boundary')}, ` +
+    `at a rate of ${rate}. They lost ${plural(wickets, 'wicket')} and hit ${plural(boundaries, 'boundary', 'boundaries')}, ` +
     `with ${plural(dots, 'dot ball')}.${rateSentence}`;
 
   const evidence: EvidenceItem[] = window.map((g) => {

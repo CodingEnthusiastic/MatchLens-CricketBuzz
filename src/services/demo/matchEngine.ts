@@ -11,7 +11,6 @@ import type {
 import type { FixtureMatch } from '../../data/demo/fixtures';
 
 const BALLS_PER_OVER = 6;
-const OVERS_PER_INNINGS = 20;
 const WICKET_KINDS = ['caught', 'bowled', 'lbw', 'caught', 'stumped', 'run out', 'caught', 'bowled', 'caught'];
 
 export interface Delivery extends BallEvent {
@@ -38,6 +37,12 @@ export function formatOvers(legalBalls: number): string {
 export function runRate(runs: number, legalBalls: number): number {
   return legalBalls > 0 ? round2((runs * BALLS_PER_OVER) / legalBalls) : 0;
 }
+
+/** A legal ball that added nothing to the total. */
+export const isDot = (d: Delivery) => d.is_legal && d.total_runs === 0;
+
+/** A no-ball is faced by the batter. A wide is not. */
+export const isBallFaced = (d: Delivery) => d.outcome !== 'wide';
 
 export function sumRuns(deliveries: Delivery[]): number {
   return deliveries.reduce((total, d) => total + d.total_runs, 0);
@@ -199,7 +204,7 @@ export function batterLine(name: string, deliveries: Delivery[], onStrike: boole
 
   for (const d of deliveries) {
     if (d.striker === name) {
-      if (d.outcome !== 'wide') balls += 1;
+      if (isBallFaced(d)) balls += 1;
       runs += d.runs_off_bat;
       if (d.outcome === 'four') fours += 1;
       if (d.outcome === 'six') sixes += 1;
@@ -219,21 +224,27 @@ export function batterLine(name: string, deliveries: Delivery[], onStrike: boole
   };
 }
 
+const bowlerRuns = (d: Delivery) => d.runs_off_bat + (d.outcome === 'leg_bye' ? 0 : d.extras);
+
 function bowlerLine(name: string, deliveries: Delivery[]): BowlerLine {
   let legal = 0;
   let runs = 0;
   let wickets = 0;
+  const maidens = groupByOver(deliveries.filter((d) => d.bowler === name)).filter(
+    (over) => countLegal(over.balls) === BALLS_PER_OVER && over.balls.every((d) => bowlerRuns(d) === 0)
+  ).length;
 
   for (const d of deliveries) {
     if (d.bowler !== name) continue;
     if (d.is_legal) legal += 1;
-    runs += d.runs_off_bat + (d.outcome === 'leg_bye' ? 0 : d.extras);
+    runs += bowlerRuns(d);
     if (d.wicket && d.wicket.kind !== 'run out') wickets += 1;
   }
 
   return {
     name,
     overs: formatOvers(legal),
+    maidens,
     runs,
     wickets,
     economy: legal > 0 ? round2((runs * BALLS_PER_OVER) / legal) : 0,
@@ -249,7 +260,7 @@ export function currentPartnership(deliveries: Delivery[], pair: [string, string
     }
   }
   const since = deliveries.slice(start);
-  return { runs: sumRuns(since), balls: countLegal(since), batters: pair };
+  return { runs: sumRuns(since), balls: since.filter(isBallFaced).length, batters: pair };
 }
 
 export function getMatchState(inn: DemoInnings, requestedIndex: number): MatchState {
@@ -271,6 +282,7 @@ export function getMatchState(inn: DemoInnings, requestedIndex: number): MatchSt
     ball_index: idx,
     total_deliveries: total,
     innings: 2,
+    balls_per_innings: inn.legal_total,
     batting_team: inn.batting_team,
     bowling_team: inn.bowling_team,
     score,
@@ -315,7 +327,7 @@ export function buildTimeline(inn: DemoInnings, ballIndex: number): MatchTimelin
       cumulative_runs: cumulativeRuns,
       cumulative_wickets: cumulativeWickets,
       run_rate: runRate(cumulativeRuns, cumulativeLegal),
-      target_pace: round1((inn.target * group.over) / OVERS_PER_INNINGS),
+      target_pace: round1((inn.target * group.over) / (inn.legal_total / BALLS_PER_OVER)),
     };
   });
 }
@@ -333,16 +345,20 @@ export function toMatch(inn: DemoInnings): Match {
     status: 'completed',
     current_innings: 2,
     total_balls_per_innings: inn.legal_total,
+    available_innings: [2],
     is_demo: true,
   };
 }
 
 function resultAt(inn: DemoInnings, score: number, wickets: number, legal: number): string | null {
   if (score >= inn.target) {
-    return `${inn.batting_team} won by ${10 - wickets} wickets`;
+    const left = 10 - wickets;
+    return `${inn.batting_team} won by ${left} wicket${left === 1 ? '' : 's'}`;
   }
   if (legal >= inn.legal_total || wickets >= 10) {
-    return `${inn.bowling_team} won by ${inn.target - 1 - score} runs`;
+    const margin = inn.target - 1 - score;
+    if (margin === 0) return 'Match tied';
+    return `${inn.bowling_team} won by ${margin} run${margin === 1 ? '' : 's'}`;
   }
   return null;
 }
